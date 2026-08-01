@@ -1,0 +1,52 @@
+FIC6 LOG STUDIO 4 — START HERE
+
+PORTABLE WINDOWS BUILD
+1. Run FIC6-Log-Studio-4.7.exe.
+2. Choose a vehicle profile.
+3. In EASY, select the folder containing the FIC6 TXT and Torque CSV logs.
+4. Click Find sessions, select the correct session, then Analyze.
+5. Check alignment quality before considering map changes.
+
+PYTHON SOURCE
+1. Right-click setup_windows.ps1 and choose Run with PowerShell.
+2. After setup, double-click run_windows.bat.
+
+MAP WORKSHOP
+Paste the COMPLETE current map into ADVANCED > Map workshop.
+Choose the exact map and orientation. Every map owns its 17 load and 21 RPM breakpoints.
+Paste values only or the full table with headers.
+The result changes only cells with measured deltas and preserves all other values.
+
+SETUP HELPER
+Verify map axes, load sources, F/IC settings, auxiliary-gauge curve, and log
+channel names. Export the calibration JSON so each analysis retains its setup.
+Import .fi6 opens a read-only preview. Select maps/settings, stage the import,
+review it, then click Save configuration. The original .fi6 is never changed.
+
+IGNITION REVIEW
+Ignition cells must be zero or negative. The validator and scaffold never add
+advance or remove existing retard automatically. Missing knock data is not
+proof of no knock.
+
+O2 DIAGNOSTICS AND MAP
+The O2 Diagnostics results tab catalogs switching, one-sided holds, map cells,
+bank behavior, and measurable wideband delay.
+In Map workshop, choose O2 for the separate 17 x 21 axis and mode calculator.
+O2 maps are inspected but not automatically rewritten.
+
+HELP AND LEARNING
+Open ? HELP + LIBRARY to search 195 offline articles and glossary entries.
+Hover supported controls for a summary. Enable click-to-explain mode to open
+the full article and its primary references.
+Search AFR P10, timing P10, ignition timing, MAF transfer function, fuel-map
+percentage, O2 feedback, or any unfamiliar column heading.
+
+DRIVE CHART
+Roll the mouse wheel to zoom. Drag across time to crop. Enter exact Start and
+End seconds when needed. Right-click or press Reset for the full drive.
+Export visible CSV saves only the current time crop with derived chart signals.
+
+IMPORTANT
+Blank/omitted recommendations do not mean zero.
+The Scion xA profile is an example, not a universal calibration.
+Verify changes with appropriate wideband, fuel-pressure, injector, and knock data.

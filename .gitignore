@@ -1,0 +1,34 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+.gh-auth-*.tmp
+*.pem
+*.key
+.build-venv/
+.tcl-build/
+build/
+dist/
+*.spec
+validation_*/
+validation*/
+fic6_analysis*/
+tun*_analysis*/
+*_studio4/
+source-package/
+preview-profile*/
+validation_ui_*.png
+.pytest_cache/
+
+# Private vehicle data and calibration/log artifacts
+*.fi6
+trackLog-*.csv
+log *.txt
+calibration_snapshot.json
+fused_native_rate.csv
+torque_native_with_fic_context.csv
+*_events.csv
+*_cells.csv
+*_summary.csv
+*_measured_cell_deltas.tsv
