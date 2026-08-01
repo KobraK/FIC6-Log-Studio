@@ -35,11 +35,11 @@ $env:TK_LIBRARY = Join-Path $StagedTcl 'tk8.6'
     --clean `
     --onefile `
     --windowed `
-    --name 'FIC6-Log-Studio-4.7' `
+    --name 'FIC6-Log-Studio-4.8-dev' `
     --exclude-module pandas.tests `
     --exclude-module numpy.tests `
     (Join-Path $ToolDir 'main.py')
 
 Write-Host ""
 Write-Host "Portable application:"
-Write-Host (Join-Path $ToolDir 'dist\FIC6-Log-Studio-4.7.exe')
+Write-Host (Join-Path $ToolDir 'dist\FIC6-Log-Studio-4.8-dev.exe')

@@ -136,6 +136,47 @@ def zoom_time_view(start, end, anchor, factor, full_start, full_end):
     )
 
 
+def pan_time_view(start, end, fraction, full_start, full_end):
+    """Pan a clamped viewport by a fraction of its visible width."""
+    start, end = clamp_time_view(full_start, full_end, start, end)
+    shift = (end - start) * float(fraction)
+    span = end - start
+    start += shift
+    end += shift
+    if start < full_start:
+        start, end = float(full_start), float(full_start) + span
+    if end > full_end:
+        start, end = float(full_end) - span, float(full_end)
+    return clamp_time_view(full_start, full_end, start, end)
+
+
+def ui_metrics(tablet_mode=False):
+    """Return explicit desktop/tablet sizing without changing OS DPI scaling."""
+    if tablet_mode:
+        return {
+            "body_font": 11, "small_font": 10, "section_font": 12,
+            "title_font": 18, "button_font": 11, "tab_font": 11,
+            "button_padding": (14, 10), "accent_padding": (16, 11),
+            "tab_padding": (17, 12), "tree_row_height": 36,
+            "entry_padding": 8, "scrollbar_width": 20,
+            "chart_legend_font": 10, "chart_axis_font": 10,
+            "chart_message_font": 12, "chart_hover_font": 10,
+            "chart_line_width": 2.2, "chart_legend_row": 25,
+            "chart_legend_width": 285,
+        }
+    return {
+        "body_font": 9, "small_font": 8, "section_font": 11,
+        "title_font": 18, "button_font": 9, "tab_font": 9,
+        "button_padding": (11, 7), "accent_padding": (14, 8),
+        "tab_padding": (18, 9), "tree_row_height": 28,
+        "entry_padding": 6, "scrollbar_width": 14,
+        "chart_legend_font": 8, "chart_axis_font": 8,
+        "chart_message_font": 10, "chart_hover_font": 8,
+        "chart_line_width": 1.45, "chart_legend_row": 19,
+        "chart_legend_width": 245,
+    }
+
+
 def crop_time_frame(frame, start, end):
     """Return rows inside an inclusive elapsed-time viewport."""
     if frame is None or frame.empty or "elapsed_s" not in frame:
@@ -202,6 +243,10 @@ class StudioApp:
         self.table_colors = dict(COLOR_PRESETS.get(self.table_preset, COLOR_PRESETS["Studio dark"]))
         self.table_colors.update(self.settings.get("table_colors", {}))
         self.table_heatmap = bool(self.settings.get("table_heatmap", True))
+        self.tablet_mode = bool(self.settings.get("tablet_mode", False))
+        self.tablet_mode_var = tk.BooleanVar(master=root, value=self.tablet_mode)
+        self.results_focus = False
+        self.results_focus_text = tk.StringVar(master=root, value="Focus results")
         self.spreadsheets: list[SpreadsheetGrid] = []
         self.help_mode = False
         self.last_help_id = "start-here"
@@ -230,6 +275,12 @@ class StudioApp:
         self.chart_popout = None
         self.chart_popout_canvas = None
         self.chart_signal_buttons = []
+        self.chart_signal_control_pairs = []
+        self.chart_hint_labels = []
+        self.chart_gesture_labels = []
+        self.chart_export_buttons = []
+        self.chart_controls_popout = None
+        self.popup_menus = []
         self.chart_redraw_after_id = None
         self._chart_bulk_change = False
         for variable in self.chart_signal_vars.values():
@@ -238,12 +289,13 @@ class StudioApp:
         self.status_var = tk.StringVar(value="Ready · choose a folder to begin.")
 
         root.title(f"{APP_NAME} · {VERSION}")
-        root.geometry("1280x860")
-        root.minsize(1020, 700)
+        root.geometry("1360x900" if self.tablet_mode else "1280x860")
+        root.minsize(900 if self.tablet_mode else 1020, 650 if self.tablet_mode else 700)
         self._configure_styles()
         self._build_header()
         self._build_footer()
         self._build_tabs()
+        self._apply_layout_mode(initial=True)
         root.bind("<ButtonPress>", lambda _event: self._hide_tooltip(), add="+")
         self._profile_changed()
         self._apply_theme()
@@ -257,6 +309,7 @@ class StudioApp:
 
     def _apply_theme(self):
         p = self.palette = COLORS[self.theme]
+        metrics = ui_metrics(self.tablet_mode)
         self.root.configure(bg=p["bg"])
         common = {"background": p["bg"], "foreground": p["text"]}
         self.style.configure(".", background=p["bg"], foreground=p["text"], fieldbackground=p["field"])
@@ -265,36 +318,56 @@ class StudioApp:
         self.style.configure("AccentStrip.TFrame", background=p["accent"])
         self.style.configure("Header.TFrame", background=p["header"])
         self.style.configure("Status.TFrame", background=p["header"])
-        self.style.configure("TLabel", **common)
-        self.style.configure("Panel.TLabel", background=p["panel"], foreground=p["text"])
-        self.style.configure("Header.TLabel", background=p["header"], foreground=p["text"])
-        self.style.configure("HeaderTitle.TLabel", background=p["header"], foreground=p["text"], font=("Segoe UI Semibold", 18))
-        self.style.configure("HeaderSubtitle.TLabel", background=p["header"], foreground=p["muted"], font=("Segoe UI", 8))
-        self.style.configure("Version.TLabel", background=p["hover"], foreground=p["blue"], font=("Segoe UI Semibold", 8), padding=(7, 3))
+        self.style.configure("TLabel", **common, font=("Segoe UI", metrics["body_font"]))
+        self.style.configure(
+            "Panel.TLabel", background=p["panel"], foreground=p["text"],
+            font=("Segoe UI", metrics["body_font"]),
+        )
+        self.style.configure(
+            "Header.TLabel", background=p["header"], foreground=p["text"],
+            font=("Segoe UI", metrics["body_font"]),
+        )
+        self.style.configure("HeaderTitle.TLabel", background=p["header"], foreground=p["text"], font=("Segoe UI Semibold", metrics["title_font"]))
+        self.style.configure("HeaderSubtitle.TLabel", background=p["header"], foreground=p["muted"], font=("Segoe UI", metrics["small_font"]))
+        self.style.configure("Version.TLabel", background=p["hover"], foreground=p["blue"], font=("Segoe UI Semibold", metrics["small_font"]), padding=(7, 3))
         self.style.configure("Muted.TLabel", background=p["bg"], foreground=p["muted"])
-        self.style.configure("Title.TLabel", background=p["bg"], foreground=p["text"], font=("Segoe UI Semibold", 18))
-        self.style.configure("Section.TLabel", background=p["bg"], foreground=p["text"], font=("Segoe UI Semibold", 11))
-        self.style.configure("PanelSection.TLabel", background=p["panel"], foreground=p["text"], font=("Segoe UI Semibold", 11))
-        self.style.configure("CardValue.TLabel", background=p["panel"], foreground=p["blue"], font=("Segoe UI Semibold", 18))
-        self.style.configure("CardLabel.TLabel", background=p["panel"], foreground=p["muted"], font=("Segoe UI Semibold", 8))
+        self.style.configure("Title.TLabel", background=p["bg"], foreground=p["text"], font=("Segoe UI Semibold", metrics["title_font"]))
+        self.style.configure("Section.TLabel", background=p["bg"], foreground=p["text"], font=("Segoe UI Semibold", metrics["section_font"]))
+        self.style.configure("PanelSection.TLabel", background=p["panel"], foreground=p["text"], font=("Segoe UI Semibold", metrics["section_font"]))
+        self.style.configure("CardValue.TLabel", background=p["panel"], foreground=p["blue"], font=("Segoe UI Semibold", metrics["title_font"]))
+        self.style.configure("CardLabel.TLabel", background=p["panel"], foreground=p["muted"], font=("Segoe UI Semibold", metrics["small_font"]))
         self.style.configure(
             "TButton", background=p["panel"], foreground=p["text"], bordercolor=p["border"],
-            lightcolor=p["panel"], darkcolor=p["panel"], relief="flat", padding=(11, 7), font=("Segoe UI Semibold", 9),
+            lightcolor=p["panel"], darkcolor=p["panel"], relief="flat",
+            padding=metrics["button_padding"], font=("Segoe UI Semibold", metrics["button_font"]),
         )
         self.style.map("TButton", background=[("active", p["hover"]), ("pressed", p["field"])], bordercolor=[("focus", p["blue"])])
         self.style.configure(
+            "TMenubutton", background=p["panel"], foreground=p["text"],
+            bordercolor=p["border"], padding=metrics["button_padding"],
+            font=("Segoe UI Semibold", metrics["button_font"]),
+        )
+        self.style.configure(
+            "TCheckbutton", background=p["bg"], foreground=p["text"],
+            padding=(6, 5) if self.tablet_mode else (3, 2),
+            font=("Segoe UI", metrics["body_font"]),
+        )
+        self.style.configure(
             "Accent.TButton", background=p["accent"], foreground=p["accent_text"], bordercolor=p["accent"],
-            lightcolor=p["accent"], darkcolor=p["accent"], padding=(14, 8), font=("Segoe UI Semibold", 9),
+            lightcolor=p["accent"], darkcolor=p["accent"], padding=metrics["accent_padding"],
+            font=("Segoe UI Semibold", metrics["button_font"]),
         )
         self.style.map("Accent.TButton", background=[("active", p["blue"]), ("disabled", p["grid"])])
         self.style.configure(
             "TEntry", fieldbackground=p["field"], foreground=p["text"], insertcolor=p["text"],
-            bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"], padding=6,
+            bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
+            padding=metrics["entry_padding"], font=("Segoe UI", metrics["body_font"]),
         )
         self.style.map("TEntry", bordercolor=[("focus", p["blue"])])
         self.style.configure(
             "TCombobox", fieldbackground=p["field"], foreground=p["text"], background=p["panel"],
-            bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"], padding=5,
+            bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
+            padding=metrics["entry_padding"], font=("Segoe UI", metrics["body_font"]),
         )
         self.style.map(
             "TCombobox",
@@ -305,13 +378,13 @@ class StudioApp:
         )
         self.style.configure(
             "Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["text"],
-            rowheight=28, bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
-            font=("Segoe UI", 9),
+            rowheight=metrics["tree_row_height"], bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
+            font=("Segoe UI", metrics["body_font"]),
         )
         self.style.configure(
             "Treeview.Heading", background=p["panel"], foreground=p["muted"],
             bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
-            font=("Segoe UI Semibold", 8),
+            font=("Segoe UI Semibold", metrics["small_font"]),
         )
         self.style.map("Treeview", background=[("selected", p["blue"])], foreground=[("selected", "#07131c")])
         self.style.configure(
@@ -319,8 +392,8 @@ class StudioApp:
             bordercolor=p["bg"], lightcolor=p["bg"], darkcolor=p["bg"],
         )
         self.style.configure(
-            "TNotebook.Tab", padding=(18, 9), background=p["bg"], foreground=p["muted"],
-            borderwidth=0, font=("Segoe UI Semibold", 9),
+            "TNotebook.Tab", padding=metrics["tab_padding"], background=p["bg"], foreground=p["muted"],
+            borderwidth=0, font=("Segoe UI Semibold", metrics["tab_font"]),
         )
         self.style.map(
             "TNotebook.Tab", background=[("selected", p["panel"]), ("active", p["hover"])],
@@ -328,12 +401,18 @@ class StudioApp:
         )
         self.style.configure(
             "Vertical.TScrollbar", background=p["panel"], troughcolor=p["field"], bordercolor=p["border"],
-            arrowcolor=p["muted"],
+            arrowcolor=p["muted"], width=metrics["scrollbar_width"], arrowsize=metrics["scrollbar_width"],
         )
         self.style.configure(
             "Horizontal.TScrollbar", background=p["panel"], troughcolor=p["field"], bordercolor=p["border"],
-            arrowcolor=p["muted"],
+            arrowcolor=p["muted"], width=metrics["scrollbar_width"], arrowsize=metrics["scrollbar_width"],
         )
+        self.style.configure(
+            "Touch.TCheckbutton", background=p["panel"], foreground=p["text"],
+            padding=(10, 8) if self.tablet_mode else (6, 4),
+            font=("Segoe UI", metrics["body_font"]),
+        )
+        self.style.map("Touch.TCheckbutton", background=[("active", p["hover"])])
         for widget in self.root.winfo_children():
             self._theme_listboxes(widget)
         self._theme_text_widgets(self.root)
@@ -341,6 +420,15 @@ class StudioApp:
         for chart in getattr(self, "chart_canvases", []):
             if chart.winfo_exists():
                 chart.configure(bg=p["field"])
+        for menu in getattr(self, "popup_menus", []):
+            try:
+                menu.configure(
+                    bg=p["panel"], fg=p["text"], activebackground=p["hover"],
+                    activeforeground=p["text"], font=("Segoe UI", metrics["body_font"]),
+                    borderwidth=1,
+                )
+            except tk.TclError:
+                pass
         self._draw_brand_icon()
         self._draw_status()
 
@@ -363,7 +451,7 @@ class StudioApp:
                 widget.configure(
                     bg=self.palette["field"], fg=self.palette["text"],
                     insertbackground=self.palette["text"], selectbackground=self.palette["blue"],
-                    relief="flat",
+                    relief="flat", font=("Segoe UI", ui_metrics(self.tablet_mode)["body_font"]),
                 )
             self._theme_text_widgets(widget)
 
@@ -374,24 +462,26 @@ class StudioApp:
                     bg=self.palette["field"], fg=self.palette["text"],
                     selectbackground=self.palette["blue"], selectforeground="#07131c",
                     relief="flat", highlightbackground=self.palette["border"],
+                    font=("Segoe UI", ui_metrics(self.tablet_mode)["body_font"]),
                 )
             self._theme_listboxes(widget)
 
     def _build_header(self):
-        header = ttk.Frame(self.root, style="Header.TFrame", padding=(22, 12))
-        header.pack(fill="x")
-        self.brand_icon = tk.Canvas(header, width=42, height=42, highlightthickness=0)
+        self.header = ttk.Frame(self.root, style="Header.TFrame", padding=(22, 12))
+        self.header.pack(fill="x")
+        self.brand_icon = tk.Canvas(self.header, width=42, height=42, highlightthickness=0)
         self.brand_icon.pack(side="left", padx=(0, 10))
-        brand = ttk.Frame(header, style="Header.TFrame")
-        brand.pack(side="left")
-        title_row = ttk.Frame(brand, style="Header.TFrame")
+        self.header_brand = ttk.Frame(self.header, style="Header.TFrame")
+        self.header_brand.pack(side="left")
+        title_row = ttk.Frame(self.header_brand, style="Header.TFrame")
         title_row.pack(anchor="w")
         ttk.Label(title_row, text=APP_NAME, style="HeaderTitle.TLabel").pack(side="left")
         ttk.Label(title_row, text=f"v{VERSION}", style="Version.TLabel").pack(side="left", padx=(9, 0))
-        ttk.Label(
-            brand, text="LOG ALIGNMENT  •  FUELING  •  O2 DIAGNOSTICS  •  LEARNING",
+        self.header_subtitle = ttk.Label(
+            self.header_brand, text="LOG ALIGNMENT  •  FUELING  •  O2 DIAGNOSTICS  •  LEARNING",
             style="HeaderSubtitle.TLabel",
-        ).pack(anchor="w", pady=(2, 0))
+        )
+        self.header_subtitle.pack(anchor="w", pady=(2, 0))
 
         self.profile_var = tk.StringVar()
         profile_names = [profile.name for profile in self.profiles]
@@ -401,17 +491,150 @@ class StudioApp:
             self.profiles[0],
         )
         self.profile_var.set(selected.name)
-        self.profile_box = ttk.Combobox(header, textvariable=self.profile_var, values=profile_names, state="readonly", width=27)
-        ttk.Button(header, text="Appearance", command=self._show_color_dialog).pack(side="right")
-        ttk.Button(header, text="◐ Theme", command=self._toggle_theme).pack(side="right", padx=7)
-        self.help_button = ttk.Button(header, text="? Help", command=self._toggle_help_mode)
-        self.help_button.pack(side="right")
-        ttk.Button(header, text="Duplicate profile", command=self._duplicate_profile).pack(
-            side="right", padx=(7, 0)
+        self.header_controls = ttk.Frame(self.header, style="Header.TFrame")
+        self.header_controls.pack(side="right")
+        ttk.Label(
+            self.header_controls, text="PROFILE", style="HeaderSubtitle.TLabel"
+        ).pack(side="left")
+        self.profile_box = ttk.Combobox(
+            self.header_controls, textvariable=self.profile_var, values=profile_names,
+            state="readonly", width=27,
         )
-        self.profile_box.pack(side="right", padx=(8, 14))
-        ttk.Label(header, text="PROFILE", style="HeaderSubtitle.TLabel").pack(side="right")
+        self.profile_box.pack(side="left", padx=(8, 12))
+
+        self.desktop_header_actions = ttk.Frame(self.header_controls, style="Header.TFrame")
+        self.desktop_header_actions.pack(side="left")
+        ttk.Button(
+            self.desktop_header_actions, text="Duplicate profile", command=self._duplicate_profile
+        ).pack(side="left", padx=(0, 7))
+        self.help_button = ttk.Button(
+            self.desktop_header_actions, text="? Help", command=self._toggle_help_mode
+        )
+        self.help_button.pack(side="left")
+        ttk.Button(
+            self.desktop_header_actions, text="◐ Theme", command=self._toggle_theme
+        ).pack(side="left", padx=7)
+        ttk.Button(
+            self.desktop_header_actions, text="Appearance", command=self._show_color_dialog
+        ).pack(side="left")
+        ttk.Checkbutton(
+            self.desktop_header_actions, text="Tablet", variable=self.tablet_mode_var,
+            command=self._tablet_mode_changed,
+        ).pack(side="left", padx=(8, 0))
+
+        self.tablet_header_actions = ttk.Frame(self.header_controls, style="Header.TFrame")
+        self.header_tools_button = ttk.Menubutton(
+            self.tablet_header_actions, text="☰  Tools"
+        )
+        header_menu = tk.Menu(self.header_tools_button, tearoff=False)
+        header_menu.add_command(label="Help + click-to-explain", command=self._toggle_help_mode)
+        header_menu.add_command(label="Appearance and table colors", command=self._show_color_dialog)
+        header_menu.add_command(label="Switch light / dark theme", command=self._toggle_theme)
+        header_menu.add_command(label="Duplicate current profile", command=self._duplicate_profile)
+        header_menu.add_separator()
+        header_menu.add_checkbutton(
+            label="Tablet mode", variable=self.tablet_mode_var,
+            command=self._tablet_mode_changed,
+        )
+        self.header_tools_button.configure(menu=header_menu)
+        self.header_tools_button.pack(side="left")
+        self.popup_menus.append(header_menu)
         self.profile_box.bind("<<ComboboxSelected>>", self._profile_changed)
+
+    def _tablet_mode_changed(self):
+        self.tablet_mode = bool(self.tablet_mode_var.get())
+        self._apply_layout_mode()
+
+    def _apply_layout_mode(self, initial=False):
+        self.tablet_mode = bool(self.tablet_mode_var.get())
+        if not hasattr(self, "header"):
+            return
+        if self.tablet_mode:
+            self.desktop_header_actions.pack_forget()
+            if not self.tablet_header_actions.winfo_manager():
+                self.tablet_header_actions.pack(side="left")
+            self.header_subtitle.pack_forget()
+            self.header.configure(padding=(12, 8))
+            self.profile_box.configure(width=22)
+            self.root.minsize(900, 650)
+            self.main_tabs.pack_configure(padx=8, pady=(0, 8))
+            if hasattr(self, "footer_tagline"):
+                self.footer_tagline.pack_forget()
+            if hasattr(self, "results_focus_button") and not self.results_focus_button.winfo_manager():
+                self.results_focus_button.pack(side="right", padx=(0, 8))
+        else:
+            if self.results_focus:
+                self.results_focus = False
+                self._apply_results_focus()
+            self.tablet_header_actions.pack_forget()
+            if not self.desktop_header_actions.winfo_manager():
+                self.desktop_header_actions.pack(side="left")
+            if not self.header_subtitle.winfo_manager():
+                self.header_subtitle.pack(anchor="w", pady=(2, 0))
+            self.header.configure(padding=(22, 12))
+            self.profile_box.configure(width=27)
+            self.root.minsize(1020, 700)
+            self.main_tabs.pack_configure(padx=18, pady=(0, 16))
+            if hasattr(self, "footer_tagline") and not self.footer_tagline.winfo_manager():
+                self.footer_tagline.pack(side="right")
+            if hasattr(self, "results_focus_button"):
+                self.results_focus_button.pack_forget()
+        self.chart_signal_control_pairs = [
+            pair for pair in getattr(self, "chart_signal_control_pairs", [])
+            if all(widget.winfo_exists() for widget in pair)
+        ]
+        for menu_button, picker_button in self.chart_signal_control_pairs:
+            menu_button.pack_forget()
+            picker_button.pack_forget()
+            target = picker_button if self.tablet_mode else menu_button
+            target.pack(fill="x", expand=True)
+        self.chart_hint_labels = [
+            widget for widget in getattr(self, "chart_hint_labels", [])
+            if widget.winfo_exists()
+        ]
+        for label in self.chart_hint_labels:
+            if self.tablet_mode:
+                label.pack_forget()
+            else:
+                label.configure(text="Hover for raw synchronized values.")
+                if not label.winfo_manager():
+                    label.pack(side="left", padx=12)
+        self.chart_gesture_labels = [
+            widget for widget in getattr(self, "chart_gesture_labels", [])
+            if widget.winfo_exists()
+        ]
+        for label in self.chart_gesture_labels:
+            label.configure(
+                text="Tap = inspect · drag = crop" if self.tablet_mode
+                else "Wheel = zoom · drag = crop · right-click = reset"
+            )
+        self.chart_export_buttons = [
+            widget for widget in getattr(self, "chart_export_buttons", [])
+            if widget.winfo_exists()
+        ]
+        for button in self.chart_export_buttons:
+            button.configure(text="Export CSV…" if self.tablet_mode else "Export visible CSV…")
+        if hasattr(self, "chart"):
+            self.chart.configure(height=430 if self.tablet_mode else 360)
+        if hasattr(self, "chart_explanation_label"):
+            self.chart_explanation_label.configure(
+                text=(
+                    "Each signal is normalized to its displayed range. Tap to pin exact "
+                    "values; raw CSV remains authoritative."
+                    if self.tablet_mode else
+                    "Each selected signal is normalized to its displayed range. Hover for "
+                    "exact values; raw CSV remains authoritative."
+                )
+            )
+        for sheet in getattr(self, "spreadsheets", []):
+            sheet.set_touch_mode(self.tablet_mode)
+        self._apply_theme()
+        self._schedule_chart_redraw()
+        if not initial:
+            self.status_var.set(
+                "Tablet mode enabled · larger touch targets and chart labels."
+                if self.tablet_mode else "Desktop layout restored."
+            )
 
     def _draw_brand_icon(self):
         if not hasattr(self, "brand_icon"):
@@ -431,10 +654,11 @@ class StudioApp:
         self.status_dot = tk.Canvas(footer, width=10, height=10, highlightthickness=0)
         self.status_dot.pack(side="left", padx=(0, 7))
         ttk.Label(footer, textvariable=self.status_var, style="Header.TLabel").pack(side="left")
-        ttk.Label(
+        self.footer_tagline = ttk.Label(
             footer, text="NATIVE-RATE FUSION   ·   PSIA LOAD MODEL",
             style="HeaderSubtitle.TLabel",
-        ).pack(side="right")
+        )
+        self.footer_tagline.pack(side="right")
 
     def _draw_status(self, busy=False):
         color = self.palette["warn"] if busy else self.palette["success"]
@@ -482,6 +706,7 @@ class StudioApp:
     def _build_easy(self):
         source = ttk.Frame(self.easy_tab, style="Panel.TFrame", padding=14)
         source.pack(fill="x", pady=(10, 10))
+        self.easy_source = source
         ttk.Label(source, text="1  Choose a log folder", style="PanelSection.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Label(
             source, text="FIC6 TXT and Torque CSV files can be anywhere inside it.",
@@ -497,6 +722,7 @@ class StudioApp:
 
         session_heading = ttk.Frame(self.easy_tab)
         session_heading.pack(fill="x", pady=(0, 6))
+        self.easy_session_heading = session_heading
         ttk.Label(session_heading, text="2  Select a matched session", style="Section.TLabel").pack(side="left")
         ttk.Label(
             session_heading, text="RPM alignment verifies the timestamp match after analysis.",
@@ -504,6 +730,7 @@ class StudioApp:
         ).pack(side="right")
         sessions_frame = ttk.Frame(self.easy_tab)
         sessions_frame.pack(fill="x", pady=(0, 8))
+        self.easy_sessions_frame = sessions_frame
         columns = ("start", "fic", "torque", "overlap", "confidence")
         self.session_tree = ttk.Treeview(sessions_frame, columns=columns, show="headings", height=4)
         headings = {
@@ -521,6 +748,7 @@ class StudioApp:
 
         action = ttk.Frame(self.easy_tab)
         action.pack(fill="x", pady=(2, 10))
+        self.easy_action = action
         self.easy_analyze_button = ttk.Button(
             action, text="Analyze selected session  →", style="Accent.TButton", command=self.analyze_selected
         )
@@ -529,9 +757,14 @@ class StudioApp:
         self.inline_status_dot.pack(side="left", padx=(14, 6))
         ttk.Label(action, textvariable=self.status_var, style="Muted.TLabel").pack(side="left")
         ttk.Button(action, text="Open result folder", command=self.open_results).pack(side="right")
+        self.results_focus_button = ttk.Button(
+            action, textvariable=self.results_focus_text, command=self._toggle_results_focus
+        )
+        self.results_focus_button.pack(side="right", padx=(0, 8))
 
         results = ttk.Notebook(self.easy_tab)
         results.pack(fill="both", expand=True)
+        self.easy_results_tabs = results
         overview = ttk.Frame(results)
         recommendations = ttk.Frame(results)
         chart_frame = ttk.Frame(results)
@@ -587,11 +820,12 @@ class StudioApp:
         self.chart = tk.Canvas(chart_frame, height=360, highlightthickness=0)
         self.chart.pack(fill="both", expand=True, padx=4, pady=(2, 8))
         self._register_chart_canvas(self.chart)
-        ttk.Label(
+        self.chart_explanation_label = ttk.Label(
             chart_frame,
             text="Each selected signal is normalized to its displayed range. Hover for exact values; raw CSV remains authoritative.",
             style="Muted.TLabel",
-        ).pack(anchor="w", padx=8, pady=(0, 8))
+        )
+        self.chart_explanation_label.pack(anchor="w", padx=8, pady=(0, 8))
 
         o2_cards = ttk.Frame(o2_frame)
         o2_cards.pack(fill="x", pady=(8, 4))
@@ -687,6 +921,32 @@ class StudioApp:
         ttk.Button(export_actions, text="Show fuel deltas", command=lambda: self._show_export("fuel_measured_cell_deltas.tsv")).pack(side="left", padx=6)
         ttk.Button(export_actions, text="Copy selected", command=self.exports_grid.copy_selection).pack(side="left")
         ttk.Button(export_actions, text="Copy table", command=lambda: self.exports_grid.copy_all(include_headers=True)).pack(side="left", padx=6)
+
+    def _toggle_results_focus(self):
+        self.results_focus = not self.results_focus
+        self._apply_results_focus()
+
+    def _apply_results_focus(self):
+        sections = (
+            self.easy_source, self.easy_session_heading, self.easy_sessions_frame
+        )
+        if self.results_focus:
+            for section in sections:
+                section.pack_forget()
+            self.results_focus_text.set("Show workflow")
+            self.status_var.set(
+                "Results focus enabled · folder and session controls are temporarily collapsed."
+            )
+            return
+        for section, options in (
+            (self.easy_source, {"fill": "x", "pady": (10, 10)}),
+            (self.easy_session_heading, {"fill": "x", "pady": (0, 6)}),
+            (self.easy_sessions_frame, {"fill": "x", "pady": (0, 8)}),
+        ):
+            if not section.winfo_manager():
+                section.pack(before=self.easy_action, **options)
+        self.results_focus_text.set("Focus results")
+        self.status_var.set("Folder and session workflow restored.")
 
     def _build_advanced(self):
         inputs = ttk.Frame(self.advanced_tab, style="Panel.TFrame", padding=12)
@@ -1910,6 +2170,8 @@ class StudioApp:
         primary.pack(fill="x")
         secondary = ttk.Frame(toolbar, style="Panel.TFrame")
         secondary.pack(fill="x", pady=(5, 0))
+        navigation = ttk.Frame(toolbar, style="Panel.TFrame")
+        navigation.pack(fill="x", pady=(5, 0))
         ttk.Label(primary, text="VIEW", style="HeaderSubtitle.TLabel").pack(side="left")
         preset = ttk.Combobox(
             primary, textvariable=self.chart_preset_var,
@@ -1917,10 +2179,12 @@ class StudioApp:
         )
         preset.pack(side="left", padx=(7, 5))
         preset.bind("<<ComboboxSelected>>", self._apply_chart_preset)
-        signal_button = ttk.Menubutton(
-            primary, textvariable=self.chart_signal_button_text, width=18
+        signal_slot = ttk.Frame(primary, style="Panel.TFrame")
+        signal_slot.pack(side="left", padx=5)
+        signal_menu_button = ttk.Menubutton(
+            signal_slot, textvariable=self.chart_signal_button_text, width=18
         )
-        menu = tk.Menu(signal_button, tearoff=False)
+        menu = tk.Menu(signal_menu_button, tearoff=False)
         for column, label, unit, _low, _high, _color in CHART_SIGNALS:
             menu.add_checkbutton(
                 label=f"{label}  [{unit}]", variable=self.chart_signal_vars[column]
@@ -1928,9 +2192,22 @@ class StudioApp:
         menu.add_separator()
         menu.add_command(label="Select all", command=lambda: self._set_chart_signals("all"))
         menu.add_command(label="Clear all", command=lambda: self._set_chart_signals("none"))
-        signal_button.configure(menu=menu)
-        signal_button.pack(side="left", padx=5)
-        self.chart_signal_buttons.append(signal_button)
+        menu.add_separator()
+        menu.add_command(
+            label="Open detachable controls…", command=self._open_chart_controls
+        )
+        signal_menu_button.configure(menu=menu)
+        signal_picker_button = ttk.Button(
+            signal_slot, textvariable=self.chart_signal_button_text,
+            command=self._open_chart_controls,
+        )
+        if self.tablet_mode:
+            signal_picker_button.pack(fill="x", expand=True)
+        else:
+            signal_menu_button.pack(fill="x", expand=True)
+        self.popup_menus.append(menu)
+        self.chart_signal_buttons.extend((signal_menu_button, signal_picker_button))
+        self.chart_signal_control_pairs.append((signal_menu_button, signal_picker_button))
         self._update_chart_signal_button()
         ttk.Label(primary, text="Scale").pack(side="left", padx=(10, 4))
         ttk.Combobox(
@@ -1938,13 +2215,15 @@ class StudioApp:
             values=("Configured ranges", "Auto-fit each signal"),
             state="readonly", width=21,
         ).pack(side="left")
-        ttk.Label(
+        hint = ttk.Label(
             primary, text="Hover for raw synchronized values.",
             style="Muted.TLabel",
-        ).pack(side="left", padx=12)
+        )
+        hint.pack(side="left", padx=12)
+        self.chart_hint_labels.append(hint)
         if allow_popout:
             ttk.Button(
-                primary, text="Pop out + resize", command=self._open_chart_popout
+                primary, text="Large chart", command=self._open_chart_popout
             ).pack(side="right")
         ttk.Button(
             primary, text="Learn", command=lambda: self._show_help_article(
@@ -1970,29 +2249,45 @@ class StudioApp:
         ttk.Button(
             secondary, text="Apply", command=self._apply_chart_range
         ).pack(side="left", padx=(6, 3))
+        ttk.Label(
+            secondary, textvariable=self.chart_range_text, style="Muted.TLabel"
+        ).pack(side="right", padx=10)
+
+        ttk.Label(
+            navigation, text="NAVIGATE", style="HeaderSubtitle.TLabel"
+        ).pack(side="left")
         ttk.Button(
-            secondary, text="−", width=3,
+            navigation, text="◀", width=3,
+            command=lambda: self._pan_chart_view(-0.5),
+        ).pack(side="left", padx=(8, 2))
+        ttk.Button(
+            navigation, text="−", width=3,
             command=lambda: self._zoom_chart_view(1.6),
         ).pack(side="left", padx=2)
         ttk.Button(
-            secondary, text="+", width=3,
+            navigation, text="+", width=3,
             command=lambda: self._zoom_chart_view(0.625),
         ).pack(side="left", padx=2)
         ttk.Button(
-            secondary, text="Reset", command=self._reset_chart_view
-        ).pack(side="left", padx=(3, 8))
+            navigation, text="▶", width=3,
+            command=lambda: self._pan_chart_view(0.5),
+        ).pack(side="left", padx=2)
         ttk.Button(
-            secondary, text="Export visible CSV…",
+            navigation, text="Reset", command=self._reset_chart_view
+        ).pack(side="left", padx=(4, 8))
+        export_button = ttk.Button(
+            navigation, text="Export CSV…" if self.tablet_mode else "Export visible CSV…",
             command=self._export_visible_chart_data,
-        ).pack(side="left")
-        ttk.Label(
-            secondary, textvariable=self.chart_range_text, style="Muted.TLabel"
-        ).pack(side="left", padx=10)
-        ttk.Label(
-            secondary,
+        )
+        export_button.pack(side="left")
+        self.chart_export_buttons.append(export_button)
+        gesture = ttk.Label(
+            navigation,
             text="Wheel = zoom · drag = crop · right-click = reset",
             style="Muted.TLabel",
-        ).pack(side="right")
+        )
+        gesture.pack(side="right")
+        self.chart_gesture_labels.append(gesture)
         return toolbar
 
     def _register_chart_canvas(self, canvas):
@@ -2003,7 +2298,7 @@ class StudioApp:
             add="+",
         )
         canvas.bind(
-            "<Leave>", lambda _event, target=canvas: target.delete("chart_hover"),
+            "<Leave>", lambda _event, target=canvas: self._chart_leave(target),
             add="+",
         )
         canvas.bind(
@@ -2105,6 +2400,20 @@ class StudioApp:
         )
         self._set_chart_view(start, end)
 
+    def _pan_chart_view(self, fraction):
+        bounds = self._full_chart_bounds()
+        if bounds is None:
+            return
+        start, end = clamp_time_view(
+            *bounds, self.chart_view_start, self.chart_view_end
+        )
+        start, end = pan_time_view(start, end, fraction, *bounds)
+        self._set_chart_view(start, end)
+
+    def _chart_leave(self, canvas):
+        if not self.tablet_mode:
+            canvas.delete("chart_hover")
+
     def _chart_mousewheel(self, canvas, event, delta=None):
         plot = getattr(canvas, "_chart_plot", None)
         if not plot or not (plot["left"] <= event.x <= plot["right"]):
@@ -2152,9 +2461,10 @@ class StudioApp:
             (high_x - plot["left"]) / max(1, plot["right"] - plot["left"])
         ) * (plot["x_max"] - plot["x_min"])
         canvas.create_text(
-            (low_x + high_x) / 2, plot["top"] + 13,
+            (low_x + high_x) / 2, plot["top"] + (17 if self.tablet_mode else 13),
             text=f"Crop {low_t:.2f}–{high_t:.2f} s  ({high_t - low_t:.2f} s)",
-            fill=self.palette["text"], font=("Segoe UI Semibold", 8),
+            fill=self.palette["text"],
+            font=("Segoe UI Semibold", ui_metrics(self.tablet_mode)["chart_axis_font"]),
             tags="chart_selection",
         )
 
@@ -2165,8 +2475,10 @@ class StudioApp:
         if not plot or start_x is None:
             return
         end_x = int(np.clip(event.x, plot["left"], plot["right"]))
-        if abs(end_x - start_x) < 8:
+        if abs(end_x - start_x) < (14 if self.tablet_mode else 8):
             canvas.delete("chart_selection")
+            if self.tablet_mode:
+                self._chart_hover(canvas, event)
             return
         low_x, high_x = sorted((start_x, end_x))
         start = plot["x_min"] + (
@@ -2306,6 +2618,188 @@ class StudioApp:
         self.chart_data_path = source
         return frame
 
+    def _open_chart_controls(self):
+        if self.chart_controls_popout is not None and self.chart_controls_popout.winfo_exists():
+            self.chart_controls_popout.deiconify()
+            self.chart_controls_popout.lift()
+            self.chart_controls_popout.focus_force()
+            return
+        window = tk.Toplevel(self.root)
+        window.title(f"{APP_NAME} · Drive Chart Controls")
+        window.geometry("920x720" if self.tablet_mode else "780x650")
+        window.minsize(650, 520)
+        window.resizable(True, True)
+        self.chart_controls_popout = window
+
+        outer = ttk.Frame(window, padding=10)
+        outer.pack(fill="both", expand=True)
+        heading = ttk.Frame(outer)
+        heading.pack(fill="x", pady=(0, 8))
+        ttk.Label(
+            heading, text="Drive Chart controls", style="Title.TLabel"
+        ).pack(side="left")
+        ttk.Label(
+            heading, textvariable=self.chart_signal_button_text, style="Muted.TLabel"
+        ).pack(side="right")
+
+        tabs = ttk.Notebook(outer)
+        tabs.pack(fill="both", expand=True)
+        signals_tab = ttk.Frame(tabs, padding=8)
+        view_tab = ttk.Frame(tabs, padding=12)
+        tabs.add(signals_tab, text="Signals")
+        tabs.add(view_tab, text="View + time range")
+
+        signal_top = ttk.Frame(signals_tab)
+        signal_top.pack(fill="x", pady=(0, 8))
+        ttk.Label(signal_top, text="Filter signals").pack(side="left")
+        search_var = tk.StringVar(master=window)
+        search = ttk.Entry(signal_top, textvariable=search_var)
+        search.pack(side="left", fill="x", expand=True, padx=8)
+        ttk.Button(
+            signal_top, text="All", command=lambda: self._set_chart_signals("all")
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            signal_top, text="Clear", command=lambda: self._set_chart_signals("none")
+        ).pack(side="left")
+
+        signal_body = ttk.Frame(signals_tab)
+        signal_body.pack(fill="both", expand=True)
+        signal_canvas = tk.Canvas(
+            signal_body, highlightthickness=0, bg=self.palette["field"]
+        )
+        signal_scroll = ttk.Scrollbar(
+            signal_body, orient="vertical", command=signal_canvas.yview
+        )
+        signal_canvas.configure(yscrollcommand=signal_scroll.set)
+        signal_canvas.pack(side="left", fill="both", expand=True)
+        signal_scroll.pack(side="right", fill="y")
+        signal_grid = ttk.Frame(signal_canvas, style="Panel.TFrame", padding=6)
+        grid_window = signal_canvas.create_window((0, 0), window=signal_grid, anchor="nw")
+
+        def resize_signal_grid(event):
+            signal_canvas.itemconfigure(grid_window, width=event.width)
+
+        def update_signal_scroll(_event=None):
+            signal_canvas.configure(scrollregion=signal_canvas.bbox("all"))
+
+        def scroll_signals(event):
+            signal_canvas.yview_scroll(int(-event.delta / 120), "units")
+            return "break"
+
+        def rebuild_signals(*_args):
+            for child in signal_grid.winfo_children():
+                child.destroy()
+            query = search_var.get().strip().casefold()
+            visible = [
+                item for item in CHART_SIGNALS
+                if not query or query in " ".join(map(str, item[:3])).casefold()
+            ]
+            columns = 2 if self.tablet_mode else 2
+            for index, (column, label, unit, _low, _high, color) in enumerate(visible):
+                row, grid_column = divmod(index, columns)
+                cell = ttk.Frame(signal_grid, style="Panel.TFrame")
+                cell.grid(row=row, column=grid_column, sticky="ew", padx=3, pady=2)
+                swatch = tk.Canvas(cell, width=14, height=14, highlightthickness=0)
+                swatch.configure(bg=self.palette["panel"])
+                swatch.create_oval(2, 2, 12, 12, fill=color, outline="")
+                swatch.pack(side="left", padx=(5, 2))
+                check = ttk.Checkbutton(
+                    cell, text=f"{label}  [{unit}]",
+                    variable=self.chart_signal_vars[column], style="Touch.TCheckbutton",
+                )
+                check.pack(side="left", fill="x", expand=True)
+                check.bind("<MouseWheel>", scroll_signals, add="+")
+            for grid_column in range(columns):
+                signal_grid.columnconfigure(grid_column, weight=1, uniform="signals")
+            if not visible:
+                ttk.Label(
+                    signal_grid, text="No signals match this filter.", style="Muted.TLabel"
+                ).grid(row=0, column=0, columnspan=columns, pady=24)
+            signal_grid.update_idletasks()
+            update_signal_scroll()
+
+        signal_canvas.bind("<Configure>", resize_signal_grid)
+        signal_canvas.bind("<MouseWheel>", scroll_signals)
+        signal_grid.bind("<Configure>", update_signal_scroll)
+        search_var.trace_add("write", rebuild_signals)
+        rebuild_signals()
+        search.focus_set()
+
+        ttk.Label(view_tab, text="Preset", style="Section.TLabel").grid(
+            row=0, column=0, sticky="w", pady=(0, 7)
+        )
+        picker_preset = ttk.Combobox(
+            view_tab, textvariable=self.chart_preset_var, values=list(CHART_PRESETS),
+            state="readonly", width=24,
+        )
+        picker_preset.grid(row=0, column=1, sticky="ew", pady=(0, 7))
+        picker_preset.bind("<<ComboboxSelected>>", self._apply_chart_preset)
+        ttk.Label(view_tab, text="Scale", style="Section.TLabel").grid(
+            row=1, column=0, sticky="w", pady=7
+        )
+        ttk.Combobox(
+            view_tab, textvariable=self.chart_scale_var,
+            values=("Configured ranges", "Auto-fit each signal"),
+            state="readonly", width=24,
+        ).grid(row=1, column=1, sticky="ew", pady=7)
+
+        ttk.Separator(view_tab).grid(row=2, column=0, columnspan=3, sticky="ew", pady=12)
+        ttk.Label(view_tab, text="Visible time", style="Section.TLabel").grid(
+            row=3, column=0, sticky="w"
+        )
+        range_frame = ttk.Frame(view_tab)
+        range_frame.grid(row=3, column=1, sticky="ew")
+        ttk.Label(range_frame, text="Start s").pack(side="left")
+        ttk.Entry(range_frame, textvariable=self.chart_start_var, width=10).pack(
+            side="left", padx=(5, 10)
+        )
+        ttk.Label(range_frame, text="End s").pack(side="left")
+        ttk.Entry(range_frame, textvariable=self.chart_end_var, width=10).pack(
+            side="left", padx=5
+        )
+        ttk.Button(
+            view_tab, text="Apply", command=self._apply_chart_range
+        ).grid(row=3, column=2, padx=(8, 0))
+        ttk.Label(
+            view_tab, textvariable=self.chart_range_text, style="Muted.TLabel"
+        ).grid(row=4, column=1, sticky="w", pady=(5, 14))
+
+        navigation = ttk.Frame(view_tab)
+        navigation.grid(row=5, column=0, columnspan=3, sticky="ew", pady=8)
+        for text, command in (
+            ("◀  Pan", lambda: self._pan_chart_view(-0.5)),
+            ("−  Zoom out", lambda: self._zoom_chart_view(1.6)),
+            ("+  Zoom in", lambda: self._zoom_chart_view(0.625)),
+            ("Pan  ▶", lambda: self._pan_chart_view(0.5)),
+            ("Reset", self._reset_chart_view),
+        ):
+            ttk.Button(navigation, text=text, command=command).pack(side="left", padx=3)
+        ttk.Button(
+            view_tab, text="Export visible CSV…", command=self._export_visible_chart_data
+        ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        ttk.Button(
+            view_tab, text="Open large chart", command=self._open_chart_popout
+        ).grid(row=6, column=2, sticky="e", pady=(12, 0))
+        ttk.Label(
+            view_tab,
+            text=(
+                "Tablet: tap the chart to pin synchronized values, drag to crop, "
+                "and use the large buttons to pan or zoom."
+            ),
+            style="Muted.TLabel", wraplength=650, justify="left",
+        ).grid(row=7, column=0, columnspan=3, sticky="w", pady=(18, 0))
+        view_tab.columnconfigure(1, weight=1)
+
+        def close_controls():
+            self.chart_controls_popout = None
+            window.destroy()
+
+        footer = ttk.Frame(outer)
+        footer.pack(fill="x", pady=(8, 0))
+        ttk.Button(footer, text="Done", command=close_controls).pack(side="right")
+
+        window.protocol("WM_DELETE_WINDOW", close_controls)
+
     def _open_chart_popout(self):
         if self.chart_popout is not None and self.chart_popout.winfo_exists():
             self.chart_popout.deiconify()
@@ -2333,11 +2827,31 @@ class StudioApp:
                 button for button in self.chart_signal_buttons
                 if button.winfo_exists() and button.winfo_toplevel() is not window
             ]
+            self.chart_signal_control_pairs = [
+                pair for pair in self.chart_signal_control_pairs
+                if all(widget.winfo_exists() for widget in pair)
+                and pair[0].winfo_toplevel() is not window
+            ]
+            for attribute in (
+                "chart_hint_labels", "chart_gesture_labels", "chart_export_buttons"
+            ):
+                setattr(
+                    self, attribute,
+                    [
+                        widget for widget in getattr(self, attribute)
+                        if widget.winfo_exists() and widget.winfo_toplevel() is not window
+                    ],
+                )
             self.chart_popout_canvas = None
             self.chart_popout = None
             window.destroy()
 
         window.protocol("WM_DELETE_WINDOW", close_popout)
+        if self.tablet_mode:
+            try:
+                window.state("zoomed")
+            except tk.TclError:
+                pass
         self._draw_chart_canvas(canvas)
 
     def _draw_chart(self):
@@ -2353,12 +2867,15 @@ class StudioApp:
         canvas._chart_plot = None
         width, height = max(300, canvas.winfo_width()), max(220, canvas.winfo_height())
         palette = self.palette
+        metrics = ui_metrics(self.tablet_mode)
         canvas.configure(bg=palette["field"])
         selected = self._selected_chart_columns()
-        legend_columns = max(1, (width - 70) // 245)
+        legend_columns = max(1, (width - 80) // metrics["chart_legend_width"])
         legend_rows = max(1, int(np.ceil(max(1, len(selected)) / legend_columns)))
-        left, right = 54, width - 18
-        top, bottom = 18 + legend_rows * 19, height - 32
+        left = 66 if self.tablet_mode else 54
+        right = width - (24 if self.tablet_mode else 18)
+        top = 18 + legend_rows * metrics["chart_legend_row"]
+        bottom = height - (40 if self.tablet_mode else 32)
         if bottom <= top + 40:
             top = 46
         canvas.create_rectangle(
@@ -2371,21 +2888,24 @@ class StudioApp:
             )
             canvas.create_text(
                 left - 7, y_grid, text=f"{fraction * 100:.0f}",
-                anchor="e", fill=palette["muted"], font=("Segoe UI", 7),
+                anchor="e", fill=palette["muted"],
+                font=("Segoe UI", metrics["chart_axis_font"]),
             )
         frame = self._load_chart_data()
         if frame is None or frame.empty:
             canvas.create_text(
                 width / 2, height / 2,
                 text="Your drive trace will appear here after analysis.",
-                fill=palette["muted"], font=("Segoe UI", 10),
+                fill=palette["muted"],
+                font=("Segoe UI", metrics["chart_message_font"]),
             )
             return
         if not selected:
             canvas.create_text(
                 width / 2, height / 2,
                 text="Choose one or more signals from the Signals menu.",
-                fill=palette["muted"], font=("Segoe UI", 10),
+                fill=palette["muted"],
+                font=("Segoe UI", metrics["chart_message_font"]),
             )
             return
         full_x = pd.to_numeric(frame["elapsed_s"], errors="coerce").to_numpy(float)
@@ -2408,7 +2928,8 @@ class StudioApp:
             canvas.create_text(
                 width / 2, height / 2,
                 text="This crop contains fewer than two samples. Widen the range.",
-                fill=palette["danger"], font=("Segoe UI", 10),
+                fill=palette["danger"],
+                font=("Segoe UI", metrics["chart_message_font"]),
             )
             return
         stride = max(1, len(visible) // 5000)
@@ -2437,21 +2958,24 @@ class StudioApp:
                 low, high = float(configured_low), float(configured_high)
             legend_column = series_index % legend_columns
             legend_row = series_index // legend_columns
-            legend_x = left + legend_column * 245
-            legend_y = 15 + legend_row * 19
+            legend_x = left + legend_column * metrics["chart_legend_width"]
+            legend_y = 15 + legend_row * metrics["chart_legend_row"]
+            marker_radius = 5 if self.tablet_mode else 4
             canvas.create_oval(
-                legend_x, legend_y - 4, legend_x + 8, legend_y + 4,
+                legend_x, legend_y - marker_radius,
+                legend_x + marker_radius * 2, legend_y + marker_radius,
                 fill=color, outline="",
             )
             canvas.create_text(
-                legend_x + 14, legend_y,
+                legend_x + (17 if self.tablet_mode else 14), legend_y,
                 text=f"{label}  {low:g}…{high:g} {unit}",
-                anchor="w", fill=palette["muted"], font=("Segoe UI Semibold", 8),
+                anchor="w", fill=palette["muted"],
+                font=("Segoe UI Semibold", metrics["chart_legend_font"]),
             )
             px = left + (x[valid] - x_min) / max(1e-9, x_max - x_min) * (right - left)
             py = bottom - np.clip((y[valid] - low) / (high - low), 0, 1) * (bottom - top)
             coords = [coordinate for pair in zip(px, py) for coordinate in pair]
-            canvas.create_line(*coords, fill=color, width=1.45)
+            canvas.create_line(*coords, fill=color, width=metrics["chart_line_width"])
             active_series.append((column, label, unit, color))
         for tick_index, tick_value in enumerate(np.linspace(x_min, x_max, 6)):
             tick_x = left + tick_index / 5 * (right - left)
@@ -2464,22 +2988,24 @@ class StudioApp:
                 anchor="w" if tick_index == 0 else (
                     "e" if tick_index == 5 else "center"
                 ),
-                fill=palette["muted"], font=("Segoe UI", 8),
+                fill=palette["muted"],
+                font=("Segoe UI", metrics["chart_axis_font"]),
             )
         canvas.create_text(
             left - 8, top, text="100", anchor="e",
-            fill=palette["muted"], font=("Segoe UI", 7),
+            fill=palette["muted"], font=("Segoe UI", metrics["chart_axis_font"]),
         )
         canvas.create_text(
             left - 8, bottom, text="0", anchor="e",
-            fill=palette["muted"], font=("Segoe UI", 7),
+            fill=palette["muted"], font=("Segoe UI", metrics["chart_axis_font"]),
         )
         if unavailable:
             canvas.create_text(
                 right, bottom + 17,
                 text=f"Unavailable: {', '.join(unavailable[:4])}"
                      + ("…" if len(unavailable) > 4 else ""),
-                anchor="e", fill=palette["danger"], font=("Segoe UI", 7),
+                anchor="e", fill=palette["danger"],
+                font=("Segoe UI", metrics["chart_axis_font"]),
             )
         canvas._chart_plot = {
             "frame": visible,
@@ -2530,8 +3056,11 @@ class StudioApp:
         if len(plot["series"]) > 12:
             lines.append(f"+ {len(plot['series']) - 12} more selected")
         text = "\n".join(lines)
-        box_width = 250
-        box_height = 15 + len(lines) * 15
+        metrics = ui_metrics(self.tablet_mode)
+        line_height = 19 if self.tablet_mode else 15
+        box_width = 330 if self.tablet_mode else 250
+        box_width = min(box_width, max(210, plot["right"] - plot["left"] - 16))
+        box_height = 17 + len(lines) * line_height
         box_x = (
             plot["left"] + 8
             if event.x > (plot["left"] + plot["right"]) / 2
@@ -2545,7 +3074,8 @@ class StudioApp:
         )
         canvas.create_text(
             box_x + 9, box_y + 7, text=text, anchor="nw",
-            fill=self.palette["text"], font=("Consolas", 8),
+            fill=self.palette["text"],
+            font=("Consolas", metrics["chart_hover_font"]),
             tags="chart_hover",
         )
 
@@ -2717,6 +3247,7 @@ class StudioApp:
             "table_preset": self.table_preset,
             "table_colors": self.table_colors,
             "table_heatmap": self.table_heatmap,
+            "tablet_mode": self.tablet_mode,
             "chart_signals": self._selected_chart_columns(),
             "chart_scale": self.chart_scale_var.get(),
             "calibration_configs": {

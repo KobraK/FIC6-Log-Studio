@@ -56,6 +56,10 @@ class LibraryTests(unittest.TestCase):
         self.assertIn("lean-side tail", percentile)
         self.assertIn("does not mean", percentile)
 
+    def test_tablet_mode_is_directly_searchable(self):
+        ids = [article.article_id for article in search_articles("surface tablet touch")]
+        self.assertIn("tablet-mode", ids)
+
     def test_related_ids_are_valid(self):
         for article in ARTICLES:
             for related_id in article.related_ids:

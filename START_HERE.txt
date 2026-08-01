@@ -46,6 +46,13 @@ Roll the mouse wheel to zoom. Drag across time to crop. Enter exact Start and
 End seconds when needed. Right-click or press Reset for the full drive.
 Export visible CSV saves only the current time crop with derived chart signals.
 
+TABLET MODE
+Enable Tablet in the header or through Tools. Tabs, controls, spreadsheets, and
+chart labels become touch-sized. Tap the Drive Chart to pin values. Open Signals
+for detachable tabbed controls, or Large chart for the maximized chart view.
+Focus results temporarily collapses the folder/session area; Show workflow
+restores it.
+
 IMPORTANT
 Blank/omitted recommendations do not mean zero.
 The Scion xA profile is an example, not a universal calibration.

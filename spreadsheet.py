@@ -87,6 +87,9 @@ class SpreadsheetGrid(ttk.Frame):
         self.heatmap = heatmap
         self.stretch_columns = stretch_columns
         self.corner_label = corner_label
+        self.touch_mode = False
+        self.font_size = 9
+        self.mono_font_size = 9
         self.headers: list[str] = []
         self.row_headers: list[str] = []
         self.values: list[list[object]] = []
@@ -142,6 +145,19 @@ class SpreadsheetGrid(ttk.Frame):
         self.heatmap = bool(enabled)
         self.redraw()
 
+    def set_touch_mode(self, enabled: bool):
+        """Increase cell targets and type without applying a global DPI multiplier."""
+        enabled = bool(enabled)
+        self.touch_mode = enabled
+        self.font_size = 11 if enabled else 9
+        self.mono_font_size = 11 if enabled else 9
+        self.row_height = 36 if enabled else 27
+        self.header_height = 40 if enabled else 31
+        self.corner.configure(height=self.header_height)
+        self.column_header.configure(height=self.header_height)
+        self._calculate_widths()
+        self.redraw()
+
     def set_dataframe(self, frame: pd.DataFrame, *, row_headers=None, corner_label="#"):
         display = frame.copy()
         self.headers = [self._friendly_header(column) for column in display.columns]
@@ -176,19 +192,26 @@ class SpreadsheetGrid(ttk.Frame):
         self.base_column_widths = []
         self.selection_start = self.selection_end = None
         self.redraw()
-        self.body.create_text(20, 20, anchor="nw", text=message, fill=self.colors["grid"])
+        self.body.create_text(
+            20, 20, anchor="nw", text=message, fill=self.colors["grid"],
+            font=("Segoe UI", self.font_size),
+        )
 
     def _calculate_widths(self):
         widths = []
         for column, header in enumerate(self.headers):
             samples = [str(row[column]) for row in self.values[:200] if column < len(row)]
             longest = max([len(str(header)), *(len(sample) for sample in samples)], default=8)
-            widths.append(max(76, min(210, 12 + longest * 7)))
+            minimum, maximum, character = ((92, 250, 8) if self.touch_mode else (76, 210, 7))
+            widths.append(max(minimum, min(maximum, 14 + longest * character)))
         self.column_widths = widths
         self.base_column_widths = widths[:]
         self._fit_columns()
         row_longest = max([len(self.corner_label), *(len(value) for value in self.row_headers[:200])], default=4)
-        self.row_header_width = max(72, min(150, 18 + row_longest * 7))
+        if self.touch_mode:
+            self.row_header_width = max(88, min(180, 22 + row_longest * 8))
+        else:
+            self.row_header_width = max(72, min(150, 18 + row_longest * 7))
         self.corner.configure(width=self.row_header_width)
         self.row_header.configure(width=self.row_header_width)
 
@@ -311,7 +334,8 @@ class SpreadsheetGrid(ttk.Frame):
         self.corner.create_rectangle(0, 0, self.row_header_width, self.header_height, fill=header_bg, outline=grid)
         self.corner.create_text(
             self.row_header_width / 2, self.header_height / 2,
-            text=self.corner_label, fill=header_fg, font=("Segoe UI Semibold", 9),
+            text=self.corner_label, fill=header_fg,
+            font=("Segoe UI Semibold", self.font_size),
         )
         x = 0
         for column, header in enumerate(self.headers):
@@ -322,7 +346,7 @@ class SpreadsheetGrid(ttk.Frame):
             self.column_header.create_rectangle(x, 0, x + width, self.header_height, fill=header_bg, outline=grid)
             self.column_header.create_text(
                 x + 7, self.header_height / 2, anchor="w", text=label,
-                fill=header_fg, font=("Segoe UI Semibold", 9),
+                fill=header_fg, font=("Segoe UI Semibold", self.font_size),
             )
             x += width
 
@@ -335,7 +359,8 @@ class SpreadsheetGrid(ttk.Frame):
             label = self.row_headers[row] if row < len(self.row_headers) else str(row + 1)
             self.row_header.create_text(
                 self.row_header_width - 7, y + self.row_height / 2,
-                anchor="e", text=label, fill=header_fg, font=("Segoe UI", 9),
+                anchor="e", text=label, fill=header_fg,
+                font=("Segoe UI", self.font_size),
             )
             x = 0
             for column in range(len(self.headers)):
@@ -353,7 +378,7 @@ class SpreadsheetGrid(ttk.Frame):
                 self.body.create_text(
                     x + width - 7, y + self.row_height / 2, anchor="e",
                     text=rendered, fill=contrast_text(background, self.colors["text"]),
-                    font=("Consolas", 9),
+                    font=("Consolas", self.mono_font_size),
                 )
                 x += width
 
@@ -486,7 +511,9 @@ class SpreadsheetGrid(ttk.Frame):
         x = sum(self.column_widths[:column])
         y = row * self.row_height
         width = self.column_widths[column]
-        entry = tk.Entry(self.body, font=("Consolas", 9), justify="right")
+        entry = tk.Entry(
+            self.body, font=("Consolas", self.mono_font_size), justify="right"
+        )
         entry.insert(0, self._render_value(self.values[row][column]))
         entry.select_range(0, tk.END)
         window = self.body.create_window(

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Persistent Tablet Mode for Surface-class touch displays
+- Compact header Tools menu while retaining the existing workflow tab hierarchy
+- Larger notebook tabs, buttons, fields, tree rows, scrollbars, text, and spreadsheet cells
+- Detachable tabbed Drive Chart controls with searchable signals and shared view settings
+- Touch-friendly chart pan/zoom controls, tap-to-inspect values, thicker traces, and larger labels
+- Maximized tablet-aware Drive Chart pop-out
+- Results Focus toggle that temporarily collapses folder and session controls
+
+
 ## 4.7.0 — 2026-07-30
 
 ### Added

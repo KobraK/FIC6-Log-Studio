@@ -2,6 +2,18 @@
 
 A Windows desktop application and Python toolkit for aligning AEM F/IC6 logs with Torque Pro OBD logs. Version 4.7 expands Torque PID support for intake temperature, knock feedback, fuel/manifold pressure, ECU O2, lambda, and load.
 
+## Current development branch
+
+- Adds a persistent Tablet Mode designed for Surface-class touch displays
+- Collapses secondary header actions into a compact Tools menu
+- Enlarges touch targets, notebook tabs, fields, tables, and scrollbars without
+  applying a blurry global zoom
+- Adds detachable tabbed Drive Chart controls with searchable signals
+- Adds tap-to-inspect values, dedicated pan buttons, larger chart typography,
+  thicker traces, and a maximized large-chart view
+- Adds **Focus results** to temporarily collapse the folder/session workflow and
+  give the embedded chart substantially more vertical room
+
 ## What changed in 4.7
 
 - Recognizes Torque `knock feedback sensor(counts)` and common feedback variants
@@ -16,7 +28,7 @@ A Windows desktop application and Python toolkit for aligning AEM F/IC6 logs wit
 - Lists populated Torque channels, native sample counts, and ranges in the
   generated report
 - Adds exact-header overrides in Setup Helper and detailed learning articles
-- Expands the offline library to 195 searchable entries
+- Expands the offline library to 196 searchable entries
 
 ## What changed in 4.6
 
@@ -202,9 +214,24 @@ units. Hover for synchronized raw values.
 - **Export visible CSV…** saves the currently cropped rows and derived signals.
 - **Pop out + resize** opens a larger view synchronized with the embedded chart.
 
+## Tablet Mode
+
+Enable **Tablet** in the desktop header or choose **Tools → Tablet mode**. The
+setting is remembered between launches. Tablet Mode preserves the existing
+workflow tabs instead of adding a duplicate sidebar, which leaves more
+horizontal room for maps and the Drive Chart.
+
+In Tablet Mode, the header becomes a compact Tools menu and interactive targets
+become larger. Choose **Signals** on the Drive Chart to open a detachable,
+resizable control window with separate **Signals** and **View + time range**
+tabs. Tap the plot to pin synchronized values, drag to crop, use the dedicated
+pan/zoom buttons, or open **Large chart** for a maximized Surface-friendly view.
+Choose **Focus results** to collapse the folder and session browser while
+reviewing charts or tables; **Show workflow** restores it immediately.
+
 ## Help and learning library
 
-The 195-entry library is bundled and searchable without internet access. It
+The 196-entry library is bundled and searchable without internet access. It
 includes original explanations and links to primary references from AEM, Bosch,
 MIT, NIST, U.S. DOE/EPA, Garrett, and NGK.
 
@@ -285,7 +312,9 @@ Create the portable executable:
 .\build_windows.ps1
 ```
 
-The finished executable is placed in `dist\FIC6-Log-Studio-4.7.exe`.
+The current development executable is placed in
+`dist\FIC6-Log-Studio-4.8-dev.exe`. The published 4.7 release remains
+available from the release page.
 
 Package the Python source for a GitHub release:
 

@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $ToolDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $DistDir = Join-Path $ToolDir 'dist'
 $StageDir = Join-Path $ToolDir 'source-package'
-$Archive = Join-Path $DistDir 'FIC6-Log-Studio-4.7-source.zip'
+$Archive = Join-Path $DistDir 'FIC6-Log-Studio-4.8-dev-source.zip'
 
 $Files = @(
     '.gitignore',

@@ -604,8 +604,16 @@ GUIDES = (
            ("Use a preset for a common question or open Signals to choose individual channels. Configured ranges make repeated logs visually comparable; auto-fit makes small variation easier to see.",
             "Every signal is normalized independently, so line height is not a raw-unit comparison. Hover for synchronized values; the legend states each trace's raw range.",
             "Roll the mouse wheel over the plot to zoom around the cursor. Drag over a time interval to crop the visible view. Right-click or choose Reset returns to the full drive. Exact Start and End fields accept elapsed seconds.",
-            "Export visible data writes the currently cropped window with derived chart signals. Pop out + resize opens the same synchronized range in a larger resizable window."),
+            "Export visible data writes the currently cropped window with derived chart signals. Large chart opens the same synchronized range in a larger resizable window. Tablet Mode adds tap inspection and dedicated pan and zoom buttons."),
            ("chart", "signals", "variables", "pop out", "resize", "hover", "scaling", "zoom", "crop", "export visible"), (), ("sampling-rate", "confidence")),
+    _guide("tablet-mode", "Tablet Mode and touch controls", "Using the studio", "Beginner",
+           "Tablet Mode adapts the Studio for Surface-class touch displays without duplicating navigation or globally blurring the interface.",
+           ("Enable Tablet in the desktop header or choose Tools, then Tablet mode. The setting persists. Secondary header commands collapse into Tools while the familiar Easy, Advanced, Setup Helper, and Help tabs remain in place.",
+            "Buttons, fields, notebook tabs, trees, scrollbars, text, spreadsheet cells, chart labels, and chart traces receive deliberate touch sizing. This is application layout density, not an extra operating-system DPI multiplier.",
+            "On the Drive Chart, Signals opens a detachable tabbed palette. Search and select channels in Signals; choose presets, scaling, exact time bounds, pan, zoom, reset, export, or Large chart in View + time range. Focus results temporarily collapses the folder and session browser so the embedded chart can use most of the screen.",
+            "A tap pins synchronized chart values so touch users do not depend on hover. Dragging still crops. Large chart opens maximized in Tablet Mode and shares its signals and time viewport with the embedded chart."),
+           ("tablet", "surface", "touch", "large controls", "tap chart", "detachable controls", "breakaway", "chart palette"),
+           (), ("interactive-drive-chart", "easy-workflow")),
 )
 
 
