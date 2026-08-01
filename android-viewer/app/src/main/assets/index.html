@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>FIC6 Mobile Viewer</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header class="appbar">
+    <div class="brand"><span class="mark">F6</span><div><strong>FIC6 Viewer</strong><small id="sessionLabel">OFFLINE COMPANION</small></div></div>
+    <div class="actions">
+      <button class="ghost" id="clearButton" hidden>Clear</button>
+      <button class="primary" id="openButton">Open logs</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Viewer sections">
+    <button data-view="overview" class="active">Overview</button>
+    <button data-view="chart">Drive chart</button>
+    <button data-view="data">Data</button>
+    <button data-view="files">Files</button>
+    <button data-view="guide">Guide</button>
+  </nav>
+
+  <main>
+    <section id="emptyState" class="empty panel">
+      <div class="empty-icon">↗</div>
+      <p class="eyebrow">ON-DEVICE, PRIVATE, OFFLINE</p>
+      <h1>Take your drive review with you.</h1>
+      <p>Open a processed FIC6 Studio session, an FIC6 log, a Torque CSV, or select both raw logs together. Nothing is uploaded.</p>
+      <button class="primary large" id="emptyOpenButton">Choose files</button>
+      <div class="format-row"><span>FIC6 TXT</span><span>TORQUE CSV</span><span>FUSED CSV</span><span>ANALYSIS ZIP</span></div>
+    </section>
+
+    <section id="loadingState" class="panel loading" hidden>
+      <div class="spinner"></div>
+      <h2 id="loadingTitle">Reading session…</h2>
+      <p id="loadingDetail">Preparing a bounded mobile view.</p>
+      <div class="progress"><i id="progressBar"></i></div>
+    </section>
+
+    <section id="overview" class="view" hidden>
+      <div class="status-line">
+        <span id="analysisBadge" class="badge">READY</span>
+        <p id="analysisNote"></p>
+      </div>
+      <div id="metricGrid" class="metrics"></div>
+      <div class="two-column">
+        <article class="panel">
+          <div class="panel-head"><div><p class="eyebrow">SESSION SHAPE</p><h2>Coverage</h2></div></div>
+          <div id="coverageList" class="coverage-list"></div>
+        </article>
+        <article class="panel caution">
+          <div class="panel-head"><div><p class="eyebrow">INTERPRETATION</p><h2>What this view can say</h2></div></div>
+          <div id="confidenceText" class="prose"></div>
+        </article>
+      </div>
+      <article class="panel" id="reportPanel" hidden>
+        <div class="panel-head"><div><p class="eyebrow">DESKTOP OUTPUT</p><h2>Analysis report</h2></div></div>
+        <pre id="reportText" class="report"></pre>
+      </article>
+    </section>
+
+    <section id="chart" class="view" hidden>
+      <article class="panel chart-panel">
+        <div class="panel-head chart-head">
+          <div><p class="eyebrow">TOUCH EXPLORER</p><h2>Drive chart</h2></div>
+          <div class="chart-actions"><select id="datasetSelect" aria-label="Timeline source" hidden></select><button class="ghost" id="resetChart">Reset view</button></div>
+        </div>
+        <p class="chart-help">Drag to move · pinch to zoom · tap for exact values. Each channel is autoscaled in the visible window.</p>
+        <div id="channelChips" class="chips"></div>
+        <div class="canvas-wrap">
+          <canvas id="driveCanvas"></canvas>
+          <div id="chartTooltip" class="tooltip" hidden></div>
+        </div>
+        <div id="chartLegend" class="legend"></div>
+      </article>
+    </section>
+
+    <section id="data" class="view" hidden>
+      <article class="panel table-panel">
+        <div class="panel-head responsive-head">
+          <div><p class="eyebrow">SAMPLED VIEW</p><h2>Data inspector</h2></div>
+          <input id="tableSearch" type="search" placeholder="Filter columns or values" autocomplete="off">
+        </div>
+        <p id="tableNote" class="muted"></p>
+        <div class="table-scroll"><table><thead id="dataHead"></thead><tbody id="dataBody"></tbody></table></div>
+      </article>
+    </section>
+
+    <section id="files" class="view" hidden>
+      <div class="panel-head page-head"><div><p class="eyebrow">IMPORT MANIFEST</p><h2>Session files</h2></div></div>
+      <div id="fileList" class="file-list"></div>
+      <article class="panel"><p class="muted">Files are read through Android’s document picker. ZIP entries are expanded only into this app’s private cache and are removed when you clear the session.</p></article>
+    </section>
+
+    <section id="guide" class="view" hidden>
+      <div class="guide-grid">
+        <article class="panel"><p class="eyebrow">BEST RESULT</p><h2>Processed desktop session</h2><p>Open <b>fused_native_rate.csv</b> with <b>analysis_report.md</b> and the cell/event CSVs, or package those files in one ZIP. Timing alignment and derived context already come from the desktop analyzer.</p></article>
+        <article class="panel"><p class="eyebrow">QUICK LOOK</p><h2>Raw FIC6 or Torque logs</h2><p>The viewer recognizes common channels, calculates descriptive summaries, and makes a decimated chart. It does not guess clock alignment or issue tuning recommendations from unpaired raw data.</p></article>
+        <article class="panel caution"><p class="eyebrow">SAFETY BOUNDARY</p><h2>Review, don’t flash</h2><p>This companion does not edit or flash maps. A narrowband O₂ voltage is not wideband AFR, transient lift readings are not steady-state cells, and ignition changes require knock-capable validation.</p></article>
+        <article class="panel"><p class="eyebrow">TERMS</p><h2>P10, median, P90</h2><p>P10 is the value below which 10% of sampled readings fall; P90 is the value below which 90% fall. Together they show spread without letting a few extremes dominate. For AFR, P10 is the richer tail and P90 the leaner tail.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="parser-core.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

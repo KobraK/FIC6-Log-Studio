@@ -2,6 +2,16 @@
 
 A Windows desktop application and Python toolkit for aligning AEM F/IC6 logs with Torque Pro OBD logs. Version 4.7 expands Torque PID support for intake temperature, knock feedback, fuel/manifold pressure, ECU O2, lambda, and load.
 
+## Android companion (development preview)
+
+`android-viewer/` contains a separate offline Android viewer for phones and
+tablets. It opens FIC6 TXT logs, Torque CSV logs, `fused_native_rate.csv`, and
+ZIPs containing desktop analysis output. Processed fused sessions retain the
+desktop analyzer's synchronization; raw files receive a bounded descriptive
+quick view and are never silently clock-paired. See
+[android-viewer/README.md](android-viewer/README.md) for installation,
+capabilities, privacy boundaries, and build instructions.
+
 ## Current development branch
 
 - Adds a persistent Tablet Mode designed for Surface-class touch displays

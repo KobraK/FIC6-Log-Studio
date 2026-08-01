@@ -11,6 +11,10 @@
 - Touch-friendly chart pan/zoom controls, tap-to-inspect values, thicker traces, and larger labels
 - Maximized tablet-aware Drive Chart pop-out
 - Results Focus toggle that temporarily collapses folder and session controls
+- Offline Android companion for processed session exports and bounded raw-log review
+- Android multi-file and ZIP import with private-cache and memory safety limits
+- Touch/pinch drive chart, selectable channels, sampled data inspector, file manifest, and tuning-safety guide
+- Raw FIC6, Torque, and fused-session channel recognition without speculative clock pairing
 
 
 ## 4.7.0 — 2026-07-30

@@ -19,7 +19,11 @@ tun*_analysis*/
 source-package/
 preview-profile*/
 validation_ui_*.png
+validation_android_*.png
 .pytest_cache/
+.gradle/
+android-viewer/local.properties
+android-viewer/app/release/
 
 # Private vehicle data and calibration/log artifacts
 *.fi6
