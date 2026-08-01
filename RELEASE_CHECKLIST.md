@@ -34,8 +34,8 @@
 - [x] Build and smoke-test `dist/FIC6-Log-Studio-4.7.exe`
 - [x] Package `dist/FIC6-Log-Studio-4.7-source.zip`
 - [x] Generate SHA-256 checksums
-- [ ] Create GitHub tag `v4.7.0`
-- [ ] Attach the executable and `RELEASE_NOTES_4.7.0.md`
+- [x] Create GitHub tag `v4.7.0`
+- [x] Attach the executable, source archive, checksums, and `RELEASE_NOTES_4.7.0.md`
 
 Suggested PowerShell checksum:
 
