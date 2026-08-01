@@ -6,6 +6,7 @@ $Archive = Join-Path $DistDir 'FIC6-Log-Studio-4.7-source.zip'
 
 $Files = @(
     '.gitignore',
+    'LICENSE',
     'analyzer.py',
     'build_windows.ps1',
     'CHANGELOG.md',

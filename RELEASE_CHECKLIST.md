@@ -30,7 +30,7 @@
 - [x] Full-table and transposed map import unit-tested
 - [x] Library count, related links, and context-help bindings validated
 - [ ] Verify copy/paste against the actual F/IC software
-- [ ] Select and add a source license
+- [x] Select and add a source license (MIT)
 - [x] Build and smoke-test `dist/FIC6-Log-Studio-4.7.exe`
 - [x] Package `dist/FIC6-Log-Studio-4.7-source.zip`
 - [x] Generate SHA-256 checksums

@@ -228,8 +228,8 @@ python analyzer.py "fic6-log.txt" "trackLog.csv" `
   --output-dir analysis `
   --atm-psia 14.7 `
   --boost-target-afr 11.8 `
-  --torque-start 2026-07-29T16:11:26 `
-  --torque-end 2026-07-29T16:22:39
+  --torque-start 2026-01-01T12:00:00 `
+  --torque-end 2026-01-01T12:15:00
 ```
 
 ## Outputs
@@ -295,4 +295,7 @@ Package the Python source for a GitHub release:
 
 ## License
 
-No license has been selected yet. Choose and add a license before publishing if you want others to legally reuse or redistribute the source.
+FIC6 Log Studio is available under the [MIT License](LICENSE). You may use,
+copy, modify, and redistribute it under the license terms. The software is
+provided without warranty; vehicle calibration decisions remain the user's
+responsibility.
