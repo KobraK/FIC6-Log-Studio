@@ -2,6 +2,23 @@
 
 A Windows desktop application and Python toolkit for aligning AEM F/IC6 logs with Torque Pro OBD logs. Version 4.7 expands Torque PID support for intake temperature, knock feedback, fuel/manifold pressure, ECU O2, lambda, and load.
 
+## See Studio and Viewer in action
+
+FIC6 Log Studio pairs AEM F/IC6 and Torque Pro recordings for drive review on Windows. The Android companion opens saved sessions offline.
+
+![FIC6 Log Studio 4.7 Drive Chart showing RPM, AFR and boost](docs/media/studio-drive-chart.png)
+
+[Watch the 30-second project overview](docs/media/fic6-overview.mp4) ? [Watch the Windows quick start](docs/media/studio-quick-start.mp4)
+
+<details>
+<summary>Android Viewer preview</summary>
+
+![Opening screen of the Android Viewer prototype](docs/media/mobile-viewer.png)
+
+[Watch the Android walkthrough](docs/media/viewer-quick-start.mp4). The walkthrough shows a later Android development build.
+
+</details>
+
 ## Android companion (development preview)
 
 `android-viewer/` contains a separate offline Android viewer for phones and
