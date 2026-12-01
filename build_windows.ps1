@@ -36,6 +36,7 @@ $env:TK_LIBRARY = Join-Path $StagedTcl 'tk8.6'
     --onefile `
     --windowed `
     --name 'FIC6-Log-Studio-4.8-dev' `
+    --add-data "$(Join-Path $ToolDir 'demo');demo" `
     --exclude-module pandas.tests `
     --exclude-module numpy.tests `
     (Join-Path $ToolDir 'main.py')

@@ -56,7 +56,6 @@ def load_settings() -> dict:
     defaults = {
         "profile_id": "generic",
         "theme": "dark",
-        "last_folder": "",
         "advanced_output": "",
         "table_preset": "Studio dark",
         "table_colors": {},
@@ -65,6 +64,7 @@ def load_settings() -> dict:
     try:
         payload = json.loads(settings_path().read_text(encoding="utf-8"))
         if isinstance(payload, dict):
+            payload.pop("last_folder", None)
             defaults.update(payload)
     except (OSError, ValueError):
         pass

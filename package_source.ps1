@@ -10,6 +10,7 @@ $Files = @(
     'analyzer.py',
     'build_windows.ps1',
     'CHANGELOG.md',
+    'demo',
     'fi6_importer.py',
     'main.py',
     'library.py',

@@ -125,6 +125,12 @@ python main.py
 
 ## Easy workflow
 
+Select **Easy → Try demo session** to open a synthetic drive with no setup.
+Inspect **Overview** and **Drive Chart** first. The demo uses the generic
+calibration schema and saves results under the Studio settings directory.
+The log folder field starts empty each time Studio opens. Choose your own
+folder when you are ready to analyze your recordings.
+
 1. Choose the generic profile or the bundled turbo Scion xA example.
 2. Select a folder containing FIC6 `.txt` and Torque `.csv` logs.
 3. Click **Find sessions**.

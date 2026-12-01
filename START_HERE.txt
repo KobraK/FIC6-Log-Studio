@@ -1,9 +1,10 @@
 FIC6 LOG STUDIO 4 — START HERE
 
 PORTABLE WINDOWS BUILD
-1. Run FIC6-Log-Studio-4.7.exe.
+1. Open the Studio executable supplied with this build.
 2. Choose a vehicle profile.
-3. In EASY, select the folder containing the FIC6 TXT and Torque CSV logs.
+3. In EASY, click Try demo session to explore the synthetic example, or select
+   your own folder containing the FIC6 TXT and Torque CSV logs.
 4. Click Find sessions, select the correct session, then Analyze.
 5. Check alignment quality before considering map changes.
 

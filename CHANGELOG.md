@@ -4,6 +4,7 @@
 
 ### Added
 
+- One-click synthetic demo session in Easy mode, bundled in source and Windows builds
 - Persistent Tablet Mode for Surface-class touch displays
 - Compact header Tools menu while retaining the existing workflow tab hierarchy
 - Larger notebook tabs, buttons, fields, tree rows, scrollbars, text, and spreadsheet cells
@@ -15,6 +16,10 @@
 - Android multi-file and ZIP import with private-cache and memory safety limits
 - Touch/pinch drive chart, selectable channels, sampled data inspector, file manifest, and tuning-safety guide
 - Raw FIC6, Torque, and fused-session channel recognition without speculative clock pairing
+
+### Changed
+
+- Easy starts with an empty log folder field and clears legacy saved log paths
 
 
 ## 4.7.0 — 2026-07-30

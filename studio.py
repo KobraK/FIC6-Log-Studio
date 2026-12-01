@@ -21,11 +21,16 @@ from map_schemas import (
     CalibrationConfig, build_retard_scaffold, default_config, parse_fic_table,
     retard_only_overlay, validate_ignition_map,
 )
-from profiles import APP_NAME, BUILT_IN_PROFILES, VERSION, VehicleProfile, load_settings, save_settings
+from profiles import APP_NAME, BUILT_IN_PROFILES, VERSION, VehicleProfile, config_dir, load_settings, save_settings
 from recommendations import analyze_outputs, write_recommendation_outputs
 from session_discovery import SessionPair, pair_sessions
 from setup_helper import SetupHelper
 from spreadsheet import COLOR_PRESETS, SpreadsheetGrid, contrast_text
+
+
+DEMO_FOLDER = Path(__file__).resolve().parent / "demo"
+DEMO_FIC = "demo log 1_1_2026 12_01_00.txt"
+DEMO_TORQUE = "demo-torque.csv"
 
 
 COLORS = {
@@ -225,6 +230,7 @@ class StudioApp:
         self.work_queue: queue.Queue = queue.Queue()
         self.sessions: list[SessionPair] = []
         self.current_output: Path | None = None
+        self.current_is_demo = False
         self.current_metrics: dict = {}
         self.current_recommendations = []
         saved_configs = self.settings.get("calibration_configs", {})
@@ -711,13 +717,15 @@ class StudioApp:
         ttk.Label(
             source, text="FIC6 TXT and Torque CSV files can be anywhere inside it.",
             style="Panel.TLabel",
-        ).grid(row=0, column=1, columnspan=2, sticky="e")
-        self.folder_var = tk.StringVar(value=self.settings.get("last_folder", ""))
+        ).grid(row=0, column=1, columnspan=3, sticky="e")
+        self.folder_var = tk.StringVar()
         self.folder_entry = ttk.Entry(source, textvariable=self.folder_var)
         self.folder_entry.grid(row=1, column=0, sticky="ew", pady=(10, 0))
         ttk.Button(source, text="Browse…", command=self._browse_log_folder).grid(row=1, column=1, padx=(8, 6), pady=(10, 0))
         self.scan_button = ttk.Button(source, text="Find sessions  →", command=self.scan_sessions)
         self.scan_button.grid(row=1, column=2, pady=(10, 0))
+        self.demo_button = ttk.Button(source, text="Try demo session", command=self.analyze_demo)
+        self.demo_button.grid(row=1, column=3, padx=(8, 0), pady=(10, 0))
         source.columnconfigure(0, weight=1)
 
         session_heading = ttk.Frame(self.easy_tab)
@@ -1926,6 +1934,7 @@ class StudioApp:
     def _set_busy(self, busy: bool, message: str):
         state = "disabled" if busy else "normal"
         self.scan_button.configure(state=state)
+        self.demo_button.configure(state=state)
         self.easy_analyze_button.configure(state=state)
         self.status_var.set(message)
         self._draw_status(busy)
@@ -1986,6 +1995,21 @@ class StudioApp:
         )
         return float(atmospheric), profile.boost_target_afr
 
+    def analyze_demo(self):
+        fic, torque = DEMO_FOLDER / DEMO_FIC, DEMO_FOLDER / DEMO_TORQUE
+        if not fic.is_file() or not torque.is_file():
+            messagebox.showerror(APP_NAME, "The bundled demo files are missing. Restore the demo folder or reinstall this build.")
+            return
+        output = config_dir() / "demo-results"
+        self._set_busy(True, "Analyzing the synthetic demo session…")
+
+        def task():
+            run(fic, torque, output)
+            metrics, recommendations = write_recommendation_outputs(output, None)
+            return output, metrics, recommendations
+
+        self._background(task, lambda result: self._analysis_complete(result, demo=True))
+
     def analyze_selected(self):
         selection = self.session_tree.selection()
         if not selection:
@@ -2031,10 +2055,12 @@ class StudioApp:
 
         self._background(task, self._analysis_complete)
 
-    def _analysis_complete(self, result):
+    def _analysis_complete(self, result, *, demo=False):
         self.current_output, self.current_metrics, self.current_recommendations = result
+        self.current_is_demo = demo
         self._update_results()
-        self._set_busy(False, f"Complete · {self.current_output}")
+        label = "Synthetic demo complete" if demo else "Complete"
+        self._set_busy(False, f"{label} · {self.current_output}")
         self.main_tabs.select(self.easy_tab)
 
     def _metric_display(self, key, value):
@@ -2065,11 +2091,15 @@ class StudioApp:
             variable.set(self._metric_display(key, self.current_metrics.get(key)))
         self.overview_text.delete("1.0", tk.END)
         profile = self.selected_profile()
+        profile_details = (
+            "Synthetic demo\nGenerated practice data using the default calibration schema. "
+            "The measurements and suggested deltas are examples.\n\n"
+            if self.current_is_demo else f"Profile\n{profile.name}\n\n{profile.notes}\n\n"
+        )
         self.overview_text.insert(
             tk.END,
             f"Analysis folder\n{self.current_output}\n\n"
-            f"Profile\n{profile.name}\n\n"
-            f"{profile.notes}\n\n"
+            f"{profile_details}"
             "Interpretation\n"
             "The analyzer aligns RPM signals, leaves Torque observations at their native rate, "
             "separates stable closed-loop candidates from boost, and summarizes continuous boost "
@@ -3159,6 +3189,9 @@ class StudioApp:
         if not self.current_output:
             messagebox.showinfo(APP_NAME, "Analyze a session first.")
             return
+        if self.current_is_demo:
+            messagebox.showinfo(APP_NAME, "Analyze your own logs before applying measured-cell deltas.")
+            return
         try:
             grid = self.current_map_grid.as_map_grid()
             filename = "maf_measured_cell_deltas.tsv" if kind == "MAF" else "fuel_measured_cell_deltas.tsv"
@@ -3242,7 +3275,6 @@ class StudioApp:
         self.settings.update({
             "theme": self.theme,
             "profile_id": self.selected_profile().profile_id,
-            "last_folder": self.folder_var.get(),
             "advanced_output": self.advanced_vars["output"].get(),
             "table_preset": self.table_preset,
             "table_colors": self.table_colors,
